@@ -15,6 +15,7 @@ extern bool Player_IsZTargeting(Player* this);
 extern void Player_SetUpperAction(PlayState* play, Player* this, s32 (*upperActionFunc)(Player*, PlayState*));
 extern s32 Player_UpperAction_6(Player* this, PlayState* play);
 extern s32 Player_UpperAction_9(Player* this, PlayState* play);
+extern PlayerAnimationHeader* Player_GetIdleAnim(Player* this);
 extern s32 Player_CheckForIdleAnim(Player* this);
 extern bool func_80831010(Player* this, PlayState* play);
 extern bool func_80830FD4(PlayState* play);
@@ -52,8 +53,61 @@ u16 D_8085D5FC[] = {
 
 #define IDLE_ANIM_NONE 0
 
+static bool Player_CancelFirstPersonShot(Player* this, PlayState* play) {
+    Actor* projectile;
+    bool isHookshot = Player_IsHoldingHookshot(this);
+    bool isBow = (this->heldItemAction >= PLAYER_IA_BOW) && (this->heldItemAction <= PLAYER_IA_BOW_LIGHT);
+    bool isBubble = (this->transformation == PLAYER_FORM_DEKU) && (this->heldItemAction == PLAYER_IA_DEKU_NUT);
+
+    if ((sPlayerControlInput == NULL) || !CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A) ||
+        (this->unk_AA5 != PLAYER_UNKAA5_3) || Player_IsZTargeting(this) ||
+        (!isBow && !isHookshot && !isBubble) || (this->upperActionFunc == Player_UpperAction_6) ||
+        (this->upperActionFunc == Player_UpperAction_9)) {
+        return false;
+    }
+
+    // Detaching a live projectile fires it. Kill arrows/bubbles before clearing
+    // their links; keep the hookshot attached so it can be readied again later.
+    projectile = this->heldActor;
+    if (!isHookshot && (projectile != NULL) && (projectile->id == ACTOR_EN_ARROW) &&
+        (projectile->parent == &this->actor)) {
+        Actor_Kill(projectile);
+        if (this->actor.child == projectile) {
+            this->actor.child = NULL;
+        }
+        if (this->interactRangeActor == projectile) {
+            this->interactRangeActor = NULL;
+        }
+        this->heldActor = NULL;
+        projectile->parent = NULL;
+    }
+
+    // Return to an unready state. Holding the old button must not ready another
+    // shot; the next draw will require a fresh item-button press.
+    this->unk_B28 = -ABS_ALT(this->unk_B28);
+    this->unk_ACC = 0;
+    this->stateFlags3 &= ~PLAYER_STATE3_40;
+    sPlayerUseHeldItem = false;
+    if (isHookshot) {
+        Player_SetUpperAction(play, this, Player_UpperAction_6);
+        PlayerAnimation_PlayLoop(play, &this->skelAnimeUpper, Player_GetIdleAnim(this));
+    } else {
+        Player_SetUpperAction(play, this, Player_UpperAction_9);
+        PlayerAnimation_PlayOnce(play, &this->skelAnimeUpper,
+                                 isBubble ? &gPlayerAnim_pn_tamahakidf : &gPlayerAnim_link_bow_bow_shoot_end);
+    }
+
+    recomp_printf("Canceled first-person shot: itemAction=%d, itemButtonHeld=%d\n",
+                  this->heldItemAction, sPlayerHeldItemButtonIsHeldDown);
+    return true;
+}
+
 RECOMP_PATCH s32 Player_UpperAction_8(Player* this, PlayState* play) {
     // recomp_printf("Player equipped item\n");
+    if (Player_CancelFirstPersonShot(this, play)) {
+        return true;
+    }
+
     s32 animFinished = PlayerAnimation_Update(play, &this->skelAnimeUpper);
 
     if (Player_IsHoldingHookshot(this) && !func_80831124(play, this)) {
@@ -103,7 +157,7 @@ RECOMP_PATCH s32 Player_UpperAction_8(Player* this, PlayState* play) {
     return true;
 }
 
-// Entry hooks log calls while leaving the original functions' behavior intact.
+// Diagnostic entry hooks for the first-person and third-person A-button paths.
 // Player_Action_43 handles first-person aiming. In PLAYER_UNKAA5_3, a new
 // A or R press is one of the conditions that calls func_80839ED0 to exit.
 RECOMP_HOOK("Player_Action_43") void hook_Player_Action_43(Player* this, PlayState* play) {
@@ -120,6 +174,7 @@ RECOMP_HOOK("func_80839ED0") void hook_func_80839ED0(Player* this, PlayState* pl
                   "itemButtonHeld=%d, heldActor=%p\n",
                   (sPlayerControlInput != NULL) && CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A),
                   this->unk_AA5, this->heldItemAction, sPlayerHeldItemButtonIsHeldDown, this->heldActor);
+    Player_CancelFirstPersonShot(this, play);
 }
 
 // Third-person A-button handler for rolling, backflips, and sidehops. Compare
@@ -171,6 +226,12 @@ RECOMP_PATCH s32 Player_UpperAction_7(Player* this, PlayState* play) {
     // recomp_printf("Player holding fireable item button down");
     s32 index;
     s32 temp;
+
+    // Player_Action_43 updates the upper body before checking A to exit. Cancel
+    // here so releasing the item on the same frame as A cannot fire first.
+    if (Player_CancelFirstPersonShot(this, play)) {
+        return true;
+    }
 
     if (Player_IsHoldingHookshot(this)) {
         index = 0;
