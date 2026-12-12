@@ -5,6 +5,7 @@
 
 extern s32 sPlayerUseHeldItem;
 extern s32 sPlayerHeldItemButtonIsHeldDown;
+extern Input* sPlayerControlInput;
 
 extern bool func_80831124(PlayState* play, Player* this);
 extern bool func_80830B88(PlayState* play, Player* this);
@@ -52,7 +53,7 @@ u16 D_8085D5FC[] = {
 #define IDLE_ANIM_NONE 0
 
 RECOMP_PATCH s32 Player_UpperAction_8(Player* this, PlayState* play) {
-    recomp_printf("Player equipped item\n");
+    // recomp_printf("Player equipped item\n");
     s32 animFinished = PlayerAnimation_Update(play, &this->skelAnimeUpper);
 
     if (Player_IsHoldingHookshot(this) && !func_80831124(play, this)) {
@@ -103,44 +104,71 @@ RECOMP_PATCH s32 Player_UpperAction_8(Player* this, PlayState* play) {
 }
 
 // Entry hooks log calls while leaving the original functions' behavior intact.
+// Player_Action_43 handles first-person aiming. In PLAYER_UNKAA5_3, a new
+// A or R press is one of the conditions that calls func_80839ED0 to exit.
+RECOMP_HOOK("Player_Action_43") void hook_Player_Action_43(Player* this, PlayState* play) {
+    if ((sPlayerControlInput != NULL) && CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A)) {
+        recomp_printf("Player_Action_43: A pressed, aimingMode=%d, itemAction=%d, itemButtonHeld=%d, heldActor=%p\n",
+                      this->unk_AA5, this->heldItemAction, sPlayerHeldItemButtonIsHeldDown, this->heldActor);
+    }
+}
+
+// Shared first-person exit routine; this also runs for exit reasons other than A.
+// Log before it clears the aiming mode and changes the player's action.
+RECOMP_HOOK("func_80839ED0") void hook_func_80839ED0(Player* this, PlayState* play) {
+    recomp_printf("func_80839ED0: exit requested, APressed=%d, aimingMode=%d, itemAction=%d, "
+                  "itemButtonHeld=%d, heldActor=%p\n",
+                  (sPlayerControlInput != NULL) && CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A),
+                  this->unk_AA5, this->heldItemAction, sPlayerHeldItemButtonIsHeldDown, this->heldActor);
+}
+
+// Third-person A-button handler for rolling, backflips, and sidehops. Compare
+// this trace with Player_Action_43 when testing A while Z-targeting.
+RECOMP_HOOK("Player_ActionHandler_10") void hook_Player_ActionHandler_10(Player* this, PlayState* play) {
+    if ((sPlayerControlInput != NULL) && CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A)) {
+        recomp_printf("Player_ActionHandler_10: A pressed, aimingMode=%d, itemAction=%d, itemButtonHeld=%d\n",
+                      this->unk_AA5, this->heldItemAction, sPlayerHeldItemButtonIsHeldDown);
+    }
+}
+
 RECOMP_HOOK("func_808306F8") void hook_func_808306F8(Player* this, PlayState* play) {
-    recomp_printf("func_808306F8 called\n");
+    // recomp_printf("func_808306F8 called\n");
 }
 
 RECOMP_HOOK("func_80831124") void hook_func_80831124(PlayState* play, Player* this) {
-    recomp_printf("func_80831124 called\n");
+    // recomp_printf("func_80831124 called\n");
 }
 
 RECOMP_HOOK("func_80831194") void hook_func_80831194(PlayState* play, Player* this) {
-    recomp_printf("func_80831194 called\n");
+    // recomp_printf("func_80831194 called\n");
 }
 
 RECOMP_HOOK("Player_ProcessItemButtons") void hook_Player_ProcessItemButtons(Player* this, PlayState* play) {
-    recomp_printf("Player_ProcessItemButtons called\n");
+    // recomp_printf("Player_ProcessItemButtons called\n");
 }
 
 RECOMP_HOOK("Player_UpdateItems") void hook_Player_UpdateItems(Player* this, PlayState* play) {
-    recomp_printf("Player_UpdateItems called\n");
+    // recomp_printf("Player_UpdateItems called\n");
 }
 
 RECOMP_HOOK("Player_InitBowOrDekuNutIA") void hook_Player_InitBowOrDekuNutIA(PlayState* play, Player* this) {
-    recomp_printf("Player_InitBowOrDekuNutIA called\n");
+    // recomp_printf("Player_InitBowOrDekuNutIA called\n");
 }
 
 RECOMP_HOOK("Player_InitHookshotIA") void hook_Player_InitHookshotIA(PlayState* play, Player* this) {
-    recomp_printf("Player_InitHookshotIA called\n");
+    // recomp_printf("Player_InitHookshotIA called\n");
 }
 
 RECOMP_HOOK("func_8083868C") void hook_func_8083868C(PlayState* play, Player* this) {
-    recomp_printf("func_8083868C called\n");
+    // recomp_printf("func_8083868C called\n");
 }
 
 RECOMP_HOOK("Player_UpperAction_6") void hook_Player_UpperAction_6(Player* this, PlayState* play) {
-    recomp_printf("Player holding item\n");
+    // recomp_printf("Player holding item\n");
 }
 
 RECOMP_PATCH s32 Player_UpperAction_7(Player* this, PlayState* play) {
-    recomp_printf("Player holding fireable item button down");
+    // recomp_printf("Player holding fireable item button down");
     s32 index;
     s32 temp;
 
