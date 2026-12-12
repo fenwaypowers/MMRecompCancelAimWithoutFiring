@@ -80,6 +80,11 @@ static bool Player_CancelFirstPersonShot(Player* this, PlayState* play) {
         }
         this->heldActor = NULL;
         projectile->parent = NULL;
+        // Bubble magic cleanup normally runs in its update function, which
+        // Actor_Kill prevents. Its destructor only resets magic for magic arrows.
+        if (isBubble) {
+            Magic_Reset(play);
+        }
     }
 
     // Return to an unready state. Holding the old button must not ready another
