@@ -14,13 +14,45 @@ extern bool Player_IsZTargeting(Player* this);
 extern void Player_SetUpperAction(PlayState* play, Player* this, s32 (*upperActionFunc)(Player*, PlayState*));
 extern s32 Player_UpperAction_6(Player* this, PlayState* play);
 extern s32 Player_UpperAction_9(Player* this, PlayState* play);
+extern s32 Player_CheckForIdleAnim(Player* this);
+extern bool func_80831010(Player* this, PlayState* play);
+extern bool func_80830FD4(PlayState* play);
+extern bool func_80831194(PlayState* play, Player* this);
+extern void Player_StopHorizontalMovement(Player* this);
 
 extern PlayerAnimationHeader gPlayerAnim_pn_tamahakidf;
 extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_shoot_next;
 extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_shoot_end;
+extern PlayerAnimationHeader gPlayerAnim_link_bow_side_walk;
+extern PlayerAnimationHeader gPlayerAnim_link_hook_walk2ready;
+extern PlayerAnimationHeader gPlayerAnim_link_bow_walk2ready;
+extern PlayerAnimationHeader gPlayerAnim_link_hook_wait;
+extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_wait;
+extern PlayerAnimationHeader gPlayerAnim_pn_tamahaki;
+
+PlayerAnimationHeader* D_8085D5E4[] = {
+    &gPlayerAnim_link_hook_walk2ready,
+    &gPlayerAnim_link_bow_walk2ready,
+    &gPlayerAnim_pn_tamahakidf,
+};
+
+PlayerAnimationHeader* D_8085D5F0[] = {
+    &gPlayerAnim_link_hook_wait,
+    &gPlayerAnim_link_bow_bow_wait,
+    &gPlayerAnim_pn_tamahakidf,
+};
+
+u16 D_8085D5FC[] = {
+    NA_SE_IT_BOW_FLICK,
+    NA_SE_PL_DEKUNUTS_MISS_FIRE,
+    NA_SE_NONE,
+    NA_SE_NONE,
+};
+
+#define IDLE_ANIM_NONE 0
 
 RECOMP_PATCH s32 Player_UpperAction_8(Player* this, PlayState* play) {
-    recomp_printf("Player_UpperAction_8 called\n");
+    recomp_printf("Player equipped item\n");
     s32 animFinished = PlayerAnimation_Update(play, &this->skelAnimeUpper);
 
     if (Player_IsHoldingHookshot(this) && !func_80831124(play, this)) {
@@ -104,9 +136,63 @@ RECOMP_HOOK("func_8083868C") void hook_func_8083868C(PlayState* play, Player* th
 }
 
 RECOMP_HOOK("Player_UpperAction_6") void hook_Player_UpperAction_6(Player* this, PlayState* play) {
-    recomp_printf("Player_UpperAction_6 called\n");
+    recomp_printf("Player holding item\n");
 }
 
-RECOMP_HOOK("Player_UpperAction_7") void hook_Player_UpperAction_7(Player* this, PlayState* play) {
-    recomp_printf("Player_UpperAction_7 called\n");
+RECOMP_PATCH s32 Player_UpperAction_7(Player* this, PlayState* play) {
+    recomp_printf("Player holding fireable item button down");
+    s32 index;
+    s32 temp;
+
+    if (Player_IsHoldingHookshot(this)) {
+        index = 0;
+    } else {
+        temp = (this->transformation != PLAYER_FORM_DEKU) ? 1 : 2;
+        index = temp;
+    }
+
+    if (this->transformation != PLAYER_FORM_DEKU) {
+        Math_ScaledStepToS(&this->upperLimbRot.z, 0x4B0, 0x190);
+        this->unk_AA6_rotFlags |= UNKAA6_ROT_UPPER_Z;
+    }
+
+    if ((this->unk_ACE == 0) && (Player_CheckForIdleAnim(this) == IDLE_ANIM_NONE) &&
+        (this->skelAnime.animation == &gPlayerAnim_link_bow_side_walk)) {
+        PlayerAnimation_PlayOnce(play, &this->skelAnimeUpper, D_8085D5E4[index]);
+        this->unk_ACE = -1;
+    } else if (PlayerAnimation_Update(play, &this->skelAnimeUpper)) {
+        PlayerAnimation_PlayLoop(play, &this->skelAnimeUpper, D_8085D5F0[index]);
+        this->unk_ACE = 1;
+    } else if (this->unk_ACE == 1) {
+        this->unk_ACE = 2;
+    }
+
+    if (this->unk_ACC >= 0xB) {
+        this->unk_ACC--;
+    }
+
+    func_80831010(this, play);
+    if ((this->unk_ACE > 0) && ((this->unk_B28 < 0) || (!sPlayerHeldItemButtonIsHeldDown && !func_80830FD4(play)))) {
+        Player_SetUpperAction(play, this, Player_UpperAction_8);
+        if (this->unk_B28 >= 0) {
+            if (index != 0) {
+                if (!func_80831194(play, this)) {
+                    Player_PlaySfx(this, D_8085D5FC[this->unk_B28 - 1]);
+                }
+
+                if (this->transformation == PLAYER_FORM_DEKU) {
+                    PlayerAnimation_PlayOnceSetSpeed(play, &this->skelAnimeUpper, &gPlayerAnim_pn_tamahaki,
+                                                     PLAYER_ANIM_ADJUSTED_SPEED);
+                }
+            } else if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+                func_80831194(play, this);
+            }
+        }
+        this->unk_ACC = 0xA;
+        Player_StopHorizontalMovement(this);
+    } else {
+        this->stateFlags3 |= PLAYER_STATE3_40;
+    }
+
+    return 1;
 }
