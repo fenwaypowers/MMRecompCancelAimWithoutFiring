@@ -2,32 +2,45 @@
 #include "global.h"
 #include "recomputils.h"
 
+// Requests starting or using the held item this frame.
 extern s32 sPlayerUseHeldItem;
+// Per-frame held-item button flag.
 extern s32 sPlayerHeldItemButtonIsHeldDown;
+// Input currently used by the player update.
 extern Input* sPlayerControlInput;
-extern u16 sPlayerItemButtons[4];
+// Button masks indexed by EquipSlot: B, C-left, C-down, C-right.
+extern u16 sPlayerItemButtons[];
+
+// Convert an inventory item ID to the player's item-action ID.
 extern PlayerItemAction Player_ItemToItemAction(Player* this, ItemId item);
+// Includes both actor lock-on and parallel targeting.
 extern bool Player_IsZTargeting(Player* this);
+// Switch upper-body actions and reset action progress and blending.
 extern void Player_SetUpperAction(PlayState* play, Player* this, PlayerUpperActionFunc upperActionFunc);
+// Item held, not readied.
 extern s32 Player_UpperAction_6(Player* this, PlayState* play);
+// Readying/charging a shot; releases it on button-up.
 extern s32 Player_UpperAction_7(Player* this, PlayState* play);
+// Equipped/post-shot state; can start another draw.
 extern s32 Player_UpperAction_8(Player* this, PlayState* play);
-extern s32 Player_UpperAction_9(Player* this, PlayState* play);
+// Finishes the shot-ending animation, then enters 6.
+extern s32 Player_UpperAction_9(Player* this, PlayState* play); 
+// Choose the idle animation appropriate to the player's current form/equipment.
 extern PlayerAnimationHeader* Player_GetIdleAnim(Player* this);
+// Deku upper-body animation used when ending aim.
 extern PlayerAnimationHeader gPlayerAnim_pn_tamahakidf;
+// Bow draw-ending animation.
 extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_shoot_end;
 
-static bool Player_CancelFirstPersonShot(Player* this, PlayState* play) {
+// Caller has checked first-person aiming and upper action 7 or 8.
+static void Player_CancelFirstPersonShot(Player* this, PlayState* play) {
     Actor* projectile;
     bool isHookshot = Player_IsHoldingHookshot(this);
     bool isBow = (this->heldItemAction >= PLAYER_IA_BOW) && (this->heldItemAction <= PLAYER_IA_BOW_LIGHT);
     bool isBubble = (this->transformation == PLAYER_FORM_DEKU) && (this->heldItemAction == PLAYER_IA_DEKU_NUT);
 
-    if ((sPlayerControlInput == NULL) || !CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A) ||
-        (this->unk_AA5 != PLAYER_UNKAA5_3) || Player_IsZTargeting(this) ||
-        (!isBow && !isHookshot && !isBubble) ||
-        ((this->upperActionFunc != Player_UpperAction_7) && (this->upperActionFunc != Player_UpperAction_8))) {
-        return false;
+    if (!CHECK_BTN_ALL(sPlayerControlInput->press.button, BTN_A) || (!isBow && !isHookshot && !isBubble)) {
+        return;
     }
 
     // Detaching a live projectile fires it. Kill arrows/bubbles before clearing
@@ -44,18 +57,17 @@ static bool Player_CancelFirstPersonShot(Player* this, PlayState* play) {
         }
         this->heldActor = NULL;
         projectile->parent = NULL;
-        // Bubble magic cleanup normally runs in its update function, which
-        // Actor_Kill prevents. Its destructor only resets magic for magic arrows.
+
         if (isBubble) {
+            // Since the bubble is killed, magic never gets reset, so it needs to be reset manually
             Magic_Reset(play);
         }
     }
 
-    // Return to an unready state. Holding the old button must not ready another
-    // shot; the next draw will require a fresh item-button press.
-    this->unk_B28 = -ABS_ALT(this->unk_B28);
-    this->unk_ACC = 0;
-    this->stateFlags3 &= ~PLAYER_STATE3_40;
+    // Return to a state not ready to fire
+    this->unk_B28 = -ABS_ALT(this->unk_B28); // Mark the item unready by turning unk_B28 negative
+    this->unk_ACC = 0; // Reset the upper-action timer
+    this->stateFlags3 &= ~PLAYER_STATE3_40; // Clear the marker set when readying a shot
     sPlayerUseHeldItem = false;
     if (isHookshot) {
         Player_SetUpperAction(play, this, Player_UpperAction_6);
@@ -65,29 +77,23 @@ static bool Player_CancelFirstPersonShot(Player* this, PlayState* play) {
         PlayerAnimation_PlayOnce(play, &this->skelAnimeUpper,
                                  isBubble ? &gPlayerAnim_pn_tamahakidf : &gPlayerAnim_link_bow_bow_shoot_end);
     }
-
-    recomp_printf("Canceled first-person shot: itemAction=%d, itemButtonHeld=%d\n",
-                  this->heldItemAction, sPlayerHeldItemButtonIsHeldDown);
-    return true;
 }
 
+// Caller has checked first-person aiming and upper action 7.
 static void Player_RestoreHeldShotButton(Player* this, PlayState* play) {
-    // Processing a new item press (such as toggling a non-transformation mask) skips the
-    // game's held-button check. Recover it from the buttons still physically
-    // down such that toggling the mask does not release the shot.
-    if (!sPlayerHeldItemButtonIsHeldDown && (sPlayerControlInput != NULL) &&
-        (this->unk_AA5 == PLAYER_UNKAA5_3) && !Player_IsZTargeting(this)) {
-        EquipSlot slot;
+    if (sPlayerHeldItemButtonIsHeldDown) {
+        return;
+    }
 
-        for (slot = EQUIP_SLOT_B; slot <= EQUIP_SLOT_C_RIGHT; slot++) {
-            if (CHECK_BTN_ALL(sPlayerControlInput->cur.button, sPlayerItemButtons[slot])) {
-                ItemId item = Player_GetItemOnButton(play, this, slot);
+    // A new item press can skip the game's held-button check. Match every
+    // physically held button against the equipped item instead of assuming release.
+    for (EquipSlot slot = EQUIP_SLOT_B; slot <= EQUIP_SLOT_C_RIGHT; slot++) {
+        if (CHECK_BTN_ALL(sPlayerControlInput->cur.button, sPlayerItemButtons[slot])) {
+            ItemId item = Player_GetItemOnButton(play, this, slot);
 
-                if ((item < ITEM_FD) && (Player_ItemToItemAction(this, item) == this->heldItemAction)) {
-                    sPlayerHeldItemButtonIsHeldDown = true;
-                    recomp_printf("First-person shot: item button still held while using another item\n");
-                    break;
-                }
+            if ((item < ITEM_FD) && (Player_ItemToItemAction(this, item) == this->heldItemAction)) {
+                sPlayerHeldItemButtonIsHeldDown = true;
+                return;
             }
         }
     }
@@ -135,6 +141,11 @@ RECOMP_HOOK_RETURN("Player_UpdateItems") void hook_return_Player_UpdateItems(voi
 
     // The caller invokes this->upperActionFunc only after Player_UpdateItems
     // returns. Change the state here, before either upper action can fire or draw.
+    if ((sPlayerControlInput == NULL) || (this->unk_AA5 != PLAYER_UNKAA5_3) || Player_IsZTargeting(this) ||
+        ((this->upperActionFunc != Player_UpperAction_7) && (this->upperActionFunc != Player_UpperAction_8))) {
+        return;
+    }
+
     if (this->upperActionFunc == Player_UpperAction_7) {
         Player_RestoreHeldShotButton(this, play);
     }
