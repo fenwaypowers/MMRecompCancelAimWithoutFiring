@@ -15,6 +15,8 @@ display_name = "Cancel Aim Without Firing"
 
 # The description that will show up when this mod is displayed in the mod menu. This should be human readable.
 description =  """
+Press A to cancel first-person aiming without firing your bow, hookshot, or Deku bubble, even while holding the item button. \
+Also prevents non-transformation mask toggling from accidentally releasing a readied shot.
 """
 
 # A short description that will show up in this mod's entry in the mod list. This should be human readable and kept short
@@ -63,13 +65,12 @@ func_reference_syms_file = "Zelda64RecompSyms/mm.us.rev1.syms.toml"
 data_reference_syms_files = [ "Zelda64RecompSyms/mm.us.rev1.datasyms.toml", "Zelda64RecompSyms/mm.us.rev1.datasyms_static.toml" ]
 
 # Additional files to include in the mod.
-additional_files = [ ]
-# additional_files = ["thumb.png"]
+additional_files = ["thumb.png"]
 
 [[manifest.config_options]]
 id = "cancel_aim"
-name = "DEBUG ONLY: Ice Platform Infinite Lifetime"
-description = "Setting this to 'No' disables the ability to cancel your aim."
+name = "Cancel Aim In First Person"
+description = "Setting this to 'No' restores the vanilla behavior of not being able to cancel your aim."
 type = "Enum"
 options = [ "Yes", "No" ]
 default = "Yes"
