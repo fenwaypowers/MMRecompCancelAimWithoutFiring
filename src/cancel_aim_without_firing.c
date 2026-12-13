@@ -1,6 +1,7 @@
 #include "modding.h"
 #include "global.h"
 #include "recomputils.h"
+#include "recompconfig.h"
 
 // Requests starting or using the held item this frame.
 extern s32 sPlayerUseHeldItem;
@@ -33,6 +34,9 @@ extern PlayerAnimationHeader gPlayerAnim_pn_tamahakidf;
 extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_shoot_end;
 
 static void Player_CancelFirstPersonShot(Player* this, PlayState* play) {
+    if((recomp_get_config_u32("cancel_aim") == 1)){
+        return;
+    }
     Actor* projectile;
     bool isHookshot = Player_IsHoldingHookshot(this);
     bool isBow = (this->heldItemAction >= PLAYER_IA_BOW) && (this->heldItemAction <= PLAYER_IA_BOW_LIGHT);
