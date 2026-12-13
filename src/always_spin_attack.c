@@ -32,7 +32,6 @@ extern PlayerAnimationHeader gPlayerAnim_pn_tamahakidf;
 // Bow draw-ending animation.
 extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_shoot_end;
 
-// Caller has checked first-person aiming and upper action 7 or 8.
 static void Player_CancelFirstPersonShot(Player* this, PlayState* play) {
     Actor* projectile;
     bool isHookshot = Player_IsHoldingHookshot(this);
@@ -79,13 +78,12 @@ static void Player_CancelFirstPersonShot(Player* this, PlayState* play) {
     }
 }
 
-// Caller has checked first-person aiming and upper action 7.
 static void Player_RestoreHeldShotButton(Player* this, PlayState* play) {
     if (sPlayerHeldItemButtonIsHeldDown) {
         return;
     }
 
-    // A new item press can skip the game's held-button check, so check if the button is still held down or not
+    // A new item press can skip the game's held button check, so check if the button is still held down or not
     for (EquipSlot slot = EQUIP_SLOT_B; slot <= EQUIP_SLOT_C_RIGHT; slot++) {
         if (CHECK_BTN_ALL(sPlayerControlInput->cur.button, sPlayerItemButtons[slot])) {
             ItemId item = Player_GetItemOnButton(play, this, slot);
@@ -142,7 +140,7 @@ RECOMP_HOOK_RETURN("Player_UpdateItems") void hook_return_Player_UpdateItems(voi
         return;
     }
 
-    // Handle cancellation before the upper action runs
+    // Handle canceling before upper action runs
     if (this->upperActionFunc == Player_UpperAction_7) {
         Player_RestoreHeldShotButton(this, play);
     }
