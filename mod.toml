@@ -78,7 +78,7 @@ default = "Yes"
 [[manifest.config_options]]
 id = "refund_bubble_magic"
 name = "Refund Magic When Canceling Deku Bubbles"
-description = "Restore magic spent charging a Deku bubble when pressing A to cancel it. Requires Cancel Aim In First Person."
+description = "Restore magic spent charging a Deku bubble when pressing A to cancel it. Requires Cancel Aim In First Person to be set to 'Yes'."
 type = "Enum"
 options = [ "Yes", "No" ]
 default = "Yes"
