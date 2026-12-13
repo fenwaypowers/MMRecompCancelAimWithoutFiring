@@ -97,20 +97,40 @@ static void Player_RestoreHeldShotButton(Player* this, PlayState* play) {
 // retaining their values. The original Player_UpdateItems does not recurse.
 static Player* sUpdatingItemsPlayer;
 static PlayState* sUpdatingItemsPlay;
+static bool sUpdatingItemsStartedBubbleAim;
+static EquipSlot sUpdatingItemsHeldItemButton;
 
 RECOMP_HOOK("Player_UpdateItems") void hook_Player_UpdateItems(Player* this, PlayState* play) {
     sUpdatingItemsPlayer = this;
     sUpdatingItemsPlay = play;
+    sUpdatingItemsHeldItemButton = this->heldItemButton;
+    sUpdatingItemsStartedBubbleAim = (this->unk_AA5 == PLAYER_UNKAA5_3) &&
+                                   (this->transformation == PLAYER_FORM_DEKU) &&
+                                   (this->heldItemAction == PLAYER_IA_DEKU_NUT) &&
+                                   (this->itemAction == this->heldItemAction) && !Player_IsZTargeting(this);
 }
 
 RECOMP_HOOK_RETURN("Player_UpdateItems") void hook_return_Player_UpdateItems(void) {
     Player* this = sUpdatingItemsPlayer;
     PlayState* play = sUpdatingItemsPlay;
+    bool startedBubbleAim = sUpdatingItemsStartedBubbleAim;
+    EquipSlot heldItemButton = sUpdatingItemsHeldItemButton;
 
     sUpdatingItemsPlayer = NULL;
     sUpdatingItemsPlay = NULL;
+    sUpdatingItemsStartedBubbleAim = false;
     if ((this == NULL) || (play == NULL)) {
         return;
+    }
+
+    // A regular mask cannot be worn in Deku form, but Player_UseItem requests
+    // a form change anyway. Ignore that request while aiming a bubble: restore
+    // the aim and item state before either the firing or camera-exit checks run.
+    if (startedBubbleAim && (this->unk_AA5 == PLAYER_UNKAA5_5) &&
+        (this->itemAction >= PLAYER_IA_MASK_MIN) && (this->itemAction < PLAYER_IA_MASK_GIANT)) {
+        this->unk_AA5 = PLAYER_UNKAA5_3;
+        this->itemAction = this->heldItemAction;
+        this->heldItemButton = heldItemButton;
     }
 
     // The caller invokes this->upperActionFunc only after Player_UpdateItems
