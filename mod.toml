@@ -74,3 +74,19 @@ description = "Setting this to 'No' restores the vanilla behavior of not being a
 type = "Enum"
 options = [ "Yes", "No" ]
 default = "Yes"
+
+[[manifest.config_options]]
+id = "mask_shot_fix"
+name = "Prevent Mask Toggles From Firing Shots"
+description = "Keep bow and hookshot shots readied when toggling a non-transformation mask while holding the item button in first person. Set to 'No' for vanilla behavior."
+type = "Enum"
+options = [ "Yes", "No" ]
+default = "Yes"
+
+[[manifest.config_options]]
+id = "deku_mask_fix"
+name = "Keep Deku Bubble Aim When Toggling Masks"
+description = "Stay in first person and keep charging a Deku bubble when pressing a non-transformation mask button. Set to 'No' for vanilla behavior."
+type = "Enum"
+options = [ "Yes", "No" ]
+default = "Yes"

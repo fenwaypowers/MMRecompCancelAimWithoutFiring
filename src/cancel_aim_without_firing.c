@@ -122,6 +122,7 @@ RECOMP_HOOK_RETURN("Player_UpdateItems") void hook_return_Player_UpdateItems(voi
     PlayState* play = sUpdatingItemsPlay;
     bool startedBubbleAim = sUpdatingItemsStartedBubbleAim;
     EquipSlot heldItemButton = sUpdatingItemsHeldItemButton;
+    bool maskFixEnabled = false;
 
     sUpdatingItemsPlayer = NULL;
     sUpdatingItemsPlay = NULL;
@@ -130,8 +131,14 @@ RECOMP_HOOK_RETURN("Player_UpdateItems") void hook_return_Player_UpdateItems(voi
         return;
     }
 
+    if (this->transformation == PLAYER_FORM_DEKU){
+        maskFixEnabled = (recomp_get_config_u32("deku_mask_fix") == 0);
+    } else {
+        maskFixEnabled = (recomp_get_config_u32("mask_shot_fix") == 0);
+    }
+
     // Ignore non-trasformation mask toggles while aiming a bubble
-    if (startedBubbleAim && (this->unk_AA5 == PLAYER_UNKAA5_5) &&
+    if (maskFixEnabled && startedBubbleAim && (this->unk_AA5 == PLAYER_UNKAA5_5) &&
         (this->itemAction >= PLAYER_IA_MASK_MIN) && (this->itemAction < PLAYER_IA_MASK_GIANT)) {
         this->unk_AA5 = PLAYER_UNKAA5_3; // Keep first-person aiming active
         this->itemAction = this->heldItemAction;
@@ -145,7 +152,7 @@ RECOMP_HOOK_RETURN("Player_UpdateItems") void hook_return_Player_UpdateItems(voi
     }
 
     // Handle canceling before upper action runs
-    if (this->upperActionFunc == Player_UpperAction_7) {
+    if (maskFixEnabled && (this->upperActionFunc == Player_UpperAction_7)) {
         Player_RestoreHeldShotButton(this, play);
     }
     Player_CancelFirstPersonShot(this, play);
