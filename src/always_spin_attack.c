@@ -6,6 +6,8 @@
 extern s32 sPlayerUseHeldItem;
 extern s32 sPlayerHeldItemButtonIsHeldDown;
 extern Input* sPlayerControlInput;
+extern u16 sPlayerItemButtons[4];
+extern PlayerItemAction Player_ItemToItemAction(Player* this, ItemId item);
 
 extern bool func_80831124(PlayState* play, Player* this);
 extern bool func_80830B88(PlayState* play, Player* this);
@@ -231,6 +233,26 @@ RECOMP_PATCH s32 Player_UpperAction_7(Player* this, PlayState* play) {
     // recomp_printf("Player holding fireable item button down");
     s32 index;
     s32 temp;
+
+    // Processing a new item press (such as toggling a wearable mask) skips the
+    // game's held-button check. Recover it from the buttons still physically
+    // down so that toggling the mask does not count as releasing the shot.
+    if (!sPlayerHeldItemButtonIsHeldDown && (sPlayerControlInput != NULL) &&
+        (this->unk_AA5 == PLAYER_UNKAA5_3) && !Player_IsZTargeting(this)) {
+        EquipSlot slot;
+
+        for (slot = EQUIP_SLOT_B; slot <= EQUIP_SLOT_C_RIGHT; slot++) {
+            if (CHECK_BTN_ALL(sPlayerControlInput->cur.button, sPlayerItemButtons[slot])) {
+                ItemId item = Player_GetItemOnButton(play, this, slot);
+
+                if ((item < ITEM_FD) && (Player_ItemToItemAction(this, item) == this->heldItemAction)) {
+                    sPlayerHeldItemButtonIsHeldDown = true;
+                    recomp_printf("First-person shot: item button still held while using another item\n");
+                    break;
+                }
+            }
+        }
+    }
 
     // Player_Action_43 updates the upper body before checking A to exit. Cancel
     // here so releasing the item on the same frame as A cannot fire first.
