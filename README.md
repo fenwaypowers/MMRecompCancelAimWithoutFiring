@@ -1,8 +1,8 @@
-# Majora's Mask: Recompiled Mod Template
+# Majora's Mask Recompiled: Cancel Aim without Firing
 
-This is an example mod for Majora's Mask: Recompiled that can be used as a template for creating mods. It has a basic build system, headers, sample code, and a mod config toml.
+This is a mod for [Zelda64Recompiled](https://github.com/Zelda64Recomp/Zelda64Recomp) that allows pressing A to cancel first-person aiming without accidentally firing your bow, hookshot, or Deku bubble, even while you're still holding the item button. Also prevents non-transformation mask toggling while aiming from accidentally releasing a readied shot.
 
-Example code for using the recompui API to build ingame UI can be found in the `ui-example` branch.
+If you run into any errors, please [open an issue on GitHub](https://github.com/fenwaypowers/MMRecompCancelAimWithoutFiring/issues).
 
 ### Writing mods
 See [this document](https://hackmd.io/fMDiGEJ9TBSjomuZZOgzNg) for an explanation of the modding framework, including how to write function patches and perform interop between different mods.
