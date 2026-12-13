@@ -34,6 +34,13 @@ extern PlayerAnimationHeader gPlayerAnim_pn_tamahakidf;
 // Bow draw-ending animation.
 extern PlayerAnimationHeader gPlayerAnim_link_bow_bow_shoot_end;
 
+// Keep the magic cost tied to the bubble that incurred it.
+static Actor *sBubbleMagicProjectile;
+static s32 sBubbleMagicSpent;
+// Capture meter state across Magic_Update's entry and return hooks.
+static Actor *sMagicUpdateBubble;
+static s32 sMagicBeforeUpdate;
+
 static void Player_CancelFirstPersonShot(Player *this, PlayState *play) {
   if ((recomp_get_config_u32("cancel_aim") == 1)) {
     return;
@@ -67,6 +74,17 @@ static void Player_CancelFirstPersonShot(Player *this, PlayState *play) {
     projectile->parent = NULL;
 
     if (isBubble) {
+      if ((sBubbleMagicProjectile == projectile) &&
+          (recomp_get_config_u32("refund_bubble_magic") == 0)) {
+        // Add the cost back without undoing pickups or exceeding capacity.
+        gSaveContext.save.saveInfo.playerData.magic =
+            MIN(gSaveContext.save.saveInfo.playerData.magic + sBubbleMagicSpent,
+                gSaveContext.magicCapacity);
+      }
+      if (sBubbleMagicProjectile == projectile) {
+        sBubbleMagicProjectile = NULL;
+        sBubbleMagicSpent = 0;
+      }
       // Since the bubble is killed, magic never gets reset, so it needs to be
       // reset manually
       Magic_Reset(play);
@@ -121,7 +139,7 @@ static EquipSlot sUpdatingItemsHeldItemButton;
 
 RECOMP_HOOK("Player_UpdateItems")
 void hook_Player_UpdateItems(Player *this, PlayState *play) {
-  // Save arguments before the original function changes their registers.
+  // Save arguments before the original function changes them.
   sUpdatingItemsPlayer = this;
   sUpdatingItemsPlay = play;
   sUpdatingItemsHeldItemButton = this->heldItemButton;
@@ -176,4 +194,48 @@ void hook_return_Player_UpdateItems(void) {
     Player_RestoreHeldShotButton(this, play);
   }
   Player_CancelFirstPersonShot(this, play);
+}
+
+RECOMP_HOOK("Magic_Update")
+void hook_Magic_Update(PlayState *play) {
+  Player *player;
+  Actor *bubble;
+
+  sMagicUpdateBubble = NULL;
+  // Only the consumption state can debit a charging bubble's magic.
+  if (gSaveContext.magicState != MAGIC_STATE_CONSUME) {
+    return;
+  }
+
+  player = GET_PLAYER(play);
+  bubble = player->heldActor;
+  if ((player->transformation == PLAYER_FORM_DEKU) &&
+      (player->heldItemAction == PLAYER_IA_DEKU_NUT) && (bubble != NULL) &&
+      (bubble->id == ACTOR_EN_ARROW) && (bubble->parent == &player->actor)) {
+    sMagicUpdateBubble = bubble;
+    sMagicBeforeUpdate = gSaveContext.save.saveInfo.playerData.magic;
+  }
+}
+
+RECOMP_HOOK_RETURN("Magic_Update")
+void hook_return_Magic_Update(void) {
+  if (sMagicUpdateBubble != NULL) {
+    s32 spent = sMagicBeforeUpdate - gSaveContext.save.saveInfo.playerData.magic;
+
+    // Unlimited-magic effects produce no debit and therefore no refund.
+    if (spent > 0) {
+      sBubbleMagicProjectile = sMagicUpdateBubble;
+      sBubbleMagicSpent = spent;
+    }
+    sMagicUpdateBubble = NULL;
+  }
+}
+
+RECOMP_HOOK("EnArrow_Destroy")
+void hook_EnArrow_Destroy(Actor *projectile, PlayState *play) {
+  // A fired or expired bubble must not leave credit for a reused actor address.
+  if (sBubbleMagicProjectile == projectile) {
+    sBubbleMagicProjectile = NULL;
+    sBubbleMagicSpent = 0;
+  }
 }

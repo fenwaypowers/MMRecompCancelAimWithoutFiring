@@ -76,6 +76,14 @@ options = [ "Yes", "No" ]
 default = "Yes"
 
 [[manifest.config_options]]
+id = "refund_bubble_magic"
+name = "Refund Magic When Canceling Deku Bubbles"
+description = "Restore magic spent charging a Deku bubble when pressing A to cancel it. Requires Cancel Aim In First Person."
+type = "Enum"
+options = [ "Yes", "No" ]
+default = "Yes"
+
+[[manifest.config_options]]
 id = "mask_shot_fix"
 name = "Prevent Mask Toggles From Firing Shots"
 description = "Keep bow and hookshot shots readied when toggling a non-transformation mask while holding the item button in first person. Set to 'No' for vanilla behavior."
