@@ -1,6 +1,6 @@
 # Majora's Mask Recompiled: Cancel Aim without Firing
 
-This is a mod for [Zelda64Recompiled](https://github.com/Zelda64Recomp/Zelda64Recomp) that allows pressing A to cancel first-person aiming without accidentally firing your bow, hookshot, or Deku bubble, even while you're still holding the item button. Also prevents non-transformation mask toggling while aiming from accidentally releasing a readied shot.
+This is a mod for [Zelda64Recompiled](https://github.com/Zelda64Recomp/Zelda64Recomp) (Majora's Mask) that allows pressing A to cancel first-person aiming without accidentally firing your bow, hookshot, or Deku bubble, even while you're still holding the item button. Also prevents non-transformation mask toggling while aiming from accidentally releasing a readied shot.
 
 If you run into any errors, please [open an issue on GitHub](https://github.com/fenwaypowers/MMRecompCancelAimWithoutFiring/issues).
 
